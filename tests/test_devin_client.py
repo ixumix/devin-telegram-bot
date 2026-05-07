@@ -44,6 +44,54 @@ async def test_create_session_sends_prompt_and_parses_response(client: DevinClie
 
 
 @respx.mock
+async def test_create_session_passes_optional_settings(client: DevinClient) -> None:
+    import json
+
+    route = respx.post(f"{BASE_URL}/v1/sessions").mock(
+        return_value=httpx.Response(
+            200,
+            json={"session_id": "devin-xyz", "url": "https://app.devin.ai/sessions/xyz"},
+        )
+    )
+
+    await client.create_session(
+        prompt="hello",
+        snapshot_id="snap-1",
+        playbook_id="pb-2",
+        max_acu_limit=5,
+    )
+
+    assert route.called
+    payload = json.loads(route.calls.last.request.read().decode())
+    assert payload["snapshot_id"] == "snap-1"
+    assert payload["playbook_id"] == "pb-2"
+    assert payload["max_acu_limit"] == 5
+
+    await client.aclose()
+
+
+@respx.mock
+async def test_create_session_omits_optional_fields_when_unset(client: DevinClient) -> None:
+    import json
+
+    route = respx.post(f"{BASE_URL}/v1/sessions").mock(
+        return_value=httpx.Response(
+            200,
+            json={"session_id": "devin-xyz", "url": "https://app.devin.ai/sessions/xyz"},
+        )
+    )
+
+    await client.create_session(prompt="hello")
+
+    payload = json.loads(route.calls.last.request.read().decode())
+    assert "snapshot_id" not in payload
+    assert "playbook_id" not in payload
+    assert "max_acu_limit" not in payload
+
+    await client.aclose()
+
+
+@respx.mock
 async def test_get_session_parses_messages(client: DevinClient) -> None:
     respx.get(f"{BASE_URL}/v1/sessions/devin-abc").mock(
         return_value=httpx.Response(

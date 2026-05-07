@@ -76,12 +76,31 @@ To find your Telegram user ID, send `/start` to [@userinfobot](https://t.me/user
 
 | Command | What it does |
 |---|---|
-| `/start`, `/help` | Show usage |
+| `/start`, `/menu` | Open the main menu (inline keyboard with **New chat**, **Settings**, **Status**, **Help**) |
+| `/help` | Show the help text |
 | `/new <prompt>` | Force-create a new Devin session for this chat (resets the existing one) |
 | `/status` | Show the current Devin session ID and URL for this chat |
-| `/reset` | Forget the current session — the next message will create a new one |
+| `/settings` | Open the settings menu for this chat |
+| `/reset` | Forget the active Devin session (per-chat settings are kept) |
+| `/cancel` | Cancel the current settings input |
 
 Any plain text message is either forwarded into the existing session or, if there is no session yet, used as the prompt for a brand-new one.
+
+## Settings menu
+
+Each chat has its own preferences that the bot applies whenever it creates a new Devin session for that chat. Open the menu with `/settings` (or via the **Settings** button) and use the inline keyboard to set:
+
+- 📌 **Snapshot** — `snapshot_id` for the new session ([what is a snapshot](https://docs.devin.ai/api-reference/sessions/create-a-new-devin-session)).
+- 📚 **Playbook** — `playbook_id` for the new session.
+- ⚡ **ACU limit** — `max_acu_limit` to cap spend per session.
+- 🤖 **Model** — informational only. Devin v1 API does not expose model selection — the underlying LLM (Claude) is managed by Devin. Use **Snapshot** / **Playbook** to switch behavior.
+- 🔁 **Reset active session** — same as `/reset`. Clears the session pointer; preferences stay.
+
+Settings are persisted in `sessions.json` (alongside session pointers) and survive restarts. They are applied to *new* sessions only — changing them does not retroactively rewrite an active session.
+
+## Model selection — what's possible via the API
+
+Devin's public API does not let you pick the language model directly. Internally Devin runs on Claude, and that's not a knob exposed to API consumers (today, at least). The Telegram bot reflects this honestly — the **🤖 Model** button explains the limitation and points you at Snapshot/Playbook, which are the supported way to customize how a session behaves at creation time.
 
 ## Devin API endpoints used
 

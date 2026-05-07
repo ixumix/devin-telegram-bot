@@ -72,9 +72,12 @@ class DevinPoller:
         if not chats:
             return
         for chat_id, state in chats.items():
+            if state.session_id is None:
+                continue
             await self._poll_chat(chat_id, state)
 
     async def _poll_chat(self, chat_id: int, state: ChatSession) -> None:
+        assert state.session_id is not None
         try:
             details = await self._devin.get_session(state.session_id)
         except DevinAPIError as exc:
