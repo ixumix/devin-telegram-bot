@@ -5,8 +5,15 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
+
+# Schemes accepted in TELEGRAM_PROXY_URL. ``socks5h`` is normalized to ``socks5``
+# inside ``proxy_session`` because the underlying ``aiohttp_socks`` library only
+# understands the canonical ``socks5`` name (it always does remote DNS resolution
+# for SOCKS5 proxies anyway, which is what the ``h`` suffix implies).
+SUPPORTED_PROXY_SCHEMES = frozenset({"http", "socks4", "socks5", "socks5h"})
 
 
 @dataclass(frozen=True)
@@ -18,6 +25,7 @@ class Config:
     poll_interval_seconds: float
     allowed_telegram_user_ids: frozenset[int] = field(default_factory=frozenset)
     devin_session_tag: str | None = None
+    telegram_proxy_url: str | None = None
 
     @property
     def allow_all_users(self) -> bool:
@@ -25,6 +33,24 @@ class Config:
 
     def is_user_allowed(self, user_id: int) -> bool:
         return self.allow_all_users or user_id in self.allowed_telegram_user_ids
+
+
+def _validate_proxy_url(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    raw = raw.strip()
+    if not raw:
+        return None
+    parsed = urlparse(raw)
+    scheme = parsed.scheme.lower()
+    if scheme not in SUPPORTED_PROXY_SCHEMES:
+        raise ValueError(
+            f"TELEGRAM_PROXY_URL has unsupported scheme {scheme!r}; "
+            f"expected one of: {sorted(SUPPORTED_PROXY_SCHEMES)}"
+        )
+    if not parsed.hostname:
+        raise ValueError("TELEGRAM_PROXY_URL is missing a host")
+    return raw
 
 
 def _parse_user_ids(raw: str | None) -> frozenset[int]:
@@ -57,6 +83,7 @@ def load_config(env_file: str | os.PathLike[str] | None = ".env") -> Config:
         POLL_INTERVAL_SECONDS=5
         ALLOWED_TELEGRAM_USER_IDS=  (comma-separated; empty means allow everyone)
         DEVIN_SESSION_TAG=telegram-bot
+        TELEGRAM_PROXY_URL=  (http/https/socks4/socks5/socks5h URL)
     """
     if env_file is not None:
         load_dotenv(env_file, override=False)
@@ -77,6 +104,7 @@ def load_config(env_file: str | os.PathLike[str] | None = ".env") -> Config:
 
     allowed = _parse_user_ids(os.environ.get("ALLOWED_TELEGRAM_USER_IDS"))
     tag = os.environ.get("DEVIN_SESSION_TAG", "telegram-bot").strip() or None
+    proxy = _validate_proxy_url(os.environ.get("TELEGRAM_PROXY_URL"))
 
     return Config(
         telegram_bot_token=token,
@@ -86,4 +114,5 @@ def load_config(env_file: str | os.PathLike[str] | None = ".env") -> Config:
         poll_interval_seconds=poll_interval,
         allowed_telegram_user_ids=allowed,
         devin_session_tag=tag,
+        telegram_proxy_url=proxy,
     )
