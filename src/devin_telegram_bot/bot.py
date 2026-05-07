@@ -6,12 +6,14 @@ import logging
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.base import BaseSession
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BotCommand, Message
 
 from .config import Config
 from .devin_client import DevinAPIError, DevinClient
 from .poller import DevinPoller
+from .proxy_session import ProxyAiohttpSession
 from .session_store import ChatSession, SessionStore
 
 log = logging.getLogger(__name__)
@@ -164,6 +166,18 @@ def _session_title_for_chat(message: Message) -> str:
     return f"Telegram chat {chat.id}"
 
 
+def _build_telegram_session(config: Config) -> BaseSession | None:
+    """Return the aiogram session to use for Telegram traffic.
+
+    Returns ``None`` to let aiogram pick its default direct-connection session,
+    or a ``ProxyAiohttpSession`` if ``TELEGRAM_PROXY_URL`` is configured.
+    """
+    if not config.telegram_proxy_url:
+        return None
+    log.info("Routing Telegram traffic through proxy %s", config.telegram_proxy_url)
+    return ProxyAiohttpSession(config.telegram_proxy_url)
+
+
 async def run_bot(config: Config) -> None:
     """Start the bot, the poller, and run forever."""
     store = SessionStore(config.session_store_path)
@@ -173,6 +187,7 @@ async def run_bot(config: Config) -> None:
     bot = Bot(
         token=config.telegram_bot_token,
         default=DefaultBotProperties(parse_mode=None),
+        session=_build_telegram_session(config),
     )
     dp = _build_dispatcher(config, devin, store)
 

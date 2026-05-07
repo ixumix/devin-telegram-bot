@@ -68,6 +68,7 @@ All configuration is read from environment variables (a local `.env` file is loa
 | `POLL_INTERVAL_SECONDS` | no | `5` | How often the bot polls Devin for new messages. |
 | `ALLOWED_TELEGRAM_USER_IDS` | no | empty (everyone) | Comma-separated Telegram user IDs allowed to use the bot. |
 | `DEVIN_SESSION_TAG` | no | `telegram-bot` | Tag attached to every session created by the bot. |
+| `TELEGRAM_PROXY_URL` | no | empty (direct) | Proxy used for Telegram traffic only. Supports `http`, `socks4`, `socks5`, `socks5h`. See [Running where Telegram is blocked](#running-where-telegram-is-blocked) below. |
 
 To find your Telegram user ID, send `/start` to [@userinfobot](https://t.me/userinfobot) — copy the numeric `Id`.
 
@@ -103,6 +104,21 @@ pytest -q
 ```
 
 CI runs the same three checks on every push and pull request.
+
+## Running where Telegram is blocked
+
+In some regions (e.g. Russia, Iran) `api.telegram.org` is blocked at the network level and the bot will fail to start with a connection timeout from `aiohttp`. Two ways out:
+
+1. **Run the bot on a VPS outside the blocked region.** The Devin API itself is not blocked, so as long as `api.telegram.org` is reachable from the host, no proxy is needed.
+2. **Set `TELEGRAM_PROXY_URL`.** The bot will route *only* its Telegram traffic through that proxy; the connection to the Devin API stays direct. Supported schemes are `http`, `socks4`, `socks5`, and `socks5h` (the last is normalized to `socks5`, since SOCKS5 always resolves DNS through the proxy in `aiohttp_socks`). Example:
+
+   ```bash
+   TELEGRAM_PROXY_URL=socks5://user:pass@127.0.0.1:1080
+   # or, with HTTP proxy:
+   TELEGRAM_PROXY_URL=http://user:pass@proxy.example.com:8080
+   ```
+
+   Under the hood the proxy is wired in via [`aiohttp_socks.ProxyConnector`](https://github.com/romis2012/aiohttp-socks), which handles all five schemes uniformly.
 
 ## Limitations / known caveats
 
