@@ -107,6 +107,9 @@ class DevinClient:
         tags: list[str] | None = None,
         idempotent: bool = False,
         unlisted: bool = False,
+        snapshot_id: str | None = None,
+        playbook_id: str | None = None,
+        max_acu_limit: int | None = None,
     ) -> CreateSessionResult:
         """Create a new Devin session. POST /v1/sessions."""
         payload: dict[str, Any] = {"prompt": prompt, "idempotent": idempotent, "unlisted": unlisted}
@@ -114,6 +117,12 @@ class DevinClient:
             payload["title"] = title
         if tags:
             payload["tags"] = tags
+        if snapshot_id:
+            payload["snapshot_id"] = snapshot_id
+        if playbook_id:
+            payload["playbook_id"] = playbook_id
+        if max_acu_limit is not None:
+            payload["max_acu_limit"] = max_acu_limit
 
         resp = await self._client.post("/v1/sessions", json=payload)
         self._raise_for_status(resp)
